@@ -1,0 +1,450 @@
+#+TITLE: Introduction à Typst
+#+options: toc:nil
+#+DESCRIPTION: Découverte de Typst, mise en page et structuration de projets
+#+KEYWORDS: tutorial, cours, typst, org-mode, emacs, touying
+
+#+BEGIN_EXPORT md
+---
+title: Introduction à Typst
+description: Découverte de Typst, mise en page et structuration de projets
+tags: [tutorial, typst]
+---
+#+END_EXPORT
+
+#+BEGIN_EXPORT typst
+// Import conditionnel : ce bloc n'est lu QUE par ox-typst (l'export
+// PDF). Pour toute autre vue (Org dans Emacs, export HTML, etc.) il
+// est ignoré — la mise en page ne fuit pas hors du PDF.
+//
+// Le template gère : page de garde, en-tête de page, numérotation,
+// typographie, blocs de code, liens. Voir templates/cours.typ.
+#import "templates/cours.typ": cours
+
+#show: cours.with(
+  titre: "Introduction à Typst",
+  sous-titre: "Découverte de Typst, mise en page et structuration de projets",
+  auteur: "alp081",
+  // Date du cours — string libre (mois en français, etc.).
+  // Variantes possibles :
+  //   date: datetime(year: 2026, month: 4, day: 28),  // typé
+  //   date: none,                                      // rien
+  date: "28 avril 2026",
+)
+#+END_EXPORT
+
+* Avant le cours : préparation de l'environnement (15m)
+
+** Setup avec Nix (recommandé)
+
+Le dépôt fournit un =flake.nix= qui livre une version cohérente de tout
+le toolchain (Typst, Tinymist, polices, Emacs configuré) sans rien
+installer sur le système.
+
+Une fois pour toutes :
+1. Installer Nix (multi-user) :
+   #+begin_src bash
+   sh <(curl -L https://nixos.org/nix/install) --daemon
+   #+end_src
+   Puis ouvrez un nouveau shell.
+
+2. Activer la fonctionnalité /flakes/ — soit ponctuellement avec
+   =--extra-experimental-features 'nix-command flakes'=, soit en
+   ajoutant à =~/.config/nix/nix.conf= :
+   #+begin_src conf
+   experimental-features = nix-command flakes
+   #+end_src
+
+À chaque session :
+#+begin_src bash
+cd <ce-dépôt>
+nix develop          # entre dans un shell avec tout l'outillage
+#+end_src
+
+Le shell expose :
+- =typst= — compilateur (avec polices Fira/DejaVu intégrées)
+- =tinymist= — serveur LSP Typst
+- =typstyle= — formatteur Typst
+- =clean-emacs= — Emacs lancé avec un =init.el= minimal qui charge
+  =ox-typst=, =pdf-tools= et =typst-ts-mode= + =eglot= (sans toucher à votre
+  config perso)
+- =compile-demo= — compile =demo-ppt.typ= en PDF (smoke test)
+
+Vérifier que tout marche :
+#+begin_src bash
+compile-demo                # produit demo-ppt.pdf
+clean-emacs demo-ppt.org    # puis C-c C-e y o pour exporter et ouvrir
+#+end_src
+
+** Installation manuelle (fallback)
+
+Si vous ne pouvez pas utiliser Nix, installez Typst sur votre machine
+ainsi que l'extension pour votre éditeur (VS Code recommandé).
+- Mac : =brew install typst=
+- Arch : =sudo pacman -S typst=
+- Debian / Ubuntu : =sudo snap install typst= (Typst n'est pas encore
+  dans les dépôts =apt= officiels — voir [[https://github.com/typst/typst/issues/3679][issue #3679]])
+- Universel (toute distro) : binaire pré-compilé depuis [[https://github.com/typst/typst/releases][github.com/typst/typst/releases]]
+- VS Code : Installez l'extension "Tinymist Typst"
+
+* But du cours
+
+- Donner une vue d'ensemble de Typst et de son fonctionnement
+- Tester les différents modes (Markup, Math, Code)
+- Comprendre la structuration de documents complexes (multi-fichiers)
+- Développer vos connaissances pour automatiser la création de
+  rapports techniques et de schémas
+- Découvrir la création de présentations (slides) en tant que code
+
+* Réflexion préalable (5m)
+
+Avant qu'on parle de Typst : prenez 5 minutes pour identifier les
+/pires limites/ de Word ou Google Docs que vous avez vécues sur un
+document long (>20 pages).
+
+- Images qui sautent ? Index cassés ? Numérotation qui se décale ?
+- Versionnement façon =rapport_final_v3_REAL.docx= ?
+- Collaboration : qui a la dernière version ?
+
+On compare en groupe, puis on découvre comment Typst règle (ou pas) chacun de ces points.
+
+* Qu'est-ce que Typst ?
+
+Vidéo (<1 min) : [[https://www.youtube.com/shorts/VNGdskSvumo][Composing a Letter in Typst]] . Avant qu'on rentre dans
+les concepts, regardez à quoi ressemble Typst quand on tape.
+
+Typst est un langage de balisage conçu pour la composition de
+documents. Son compilateur est très rapide (écrit en Rust) et intègre
+un véritable langage de programmation. Contrairement aux traitements
+de texte classiques, le contenu est du texte brut, ce qui le rend
+parfaitement versionnable avec Git.
+
+- Vidéo (<1 min) : [[https://www.youtube.com/shorts/fQQI25uNNWc][Demo des fonctionnalités]]
+  
+** Vocabulaire et concepts
+
+| Concept   | Rôle                                                                 |
+|-----------+----------------------------------------------------------------------|
+| Markup    | Mode texte par défaut (titres ~=~, gras ~*~, listes ~-~)             |
+| Code      | Mode pour le scripting et les variables (délimité par ~#~)           |
+| =#include= | Évalue un autre fichier =.typ= et insère son contenu rendu          |
+| =#import=  | Importe des fonctions ou des règles de style depuis un autre fichier |
+
+/Récap interactif/ : =#import= ou =#include= pour appeler une fonction
+définie dans un autre fichier ? (Réponse : =#import=, parce qu'on veut
+/la fonction/ dans le scope, pas le contenu rendu du fichier.)
+  
+** Mode Math
+
+Typst rend les maths /vraiment/ rapides à taper. Le mode math s'active
+avec =$...$=. Ce qui prend plusieurs commandes en LaTeX se tape en
+quelques caractères :
+
+#+begin_src typst
+// Inline : $a^2 + b^2 = c^2$
+// Bloc (ligne dédiée) :
+$ sum_(k=1)^n k = n(n+1)/2 $
+
+// Les symboles se tapent comme ils se prononcent :
+$ alpha + beta arrow.r gamma $    // α + β → γ
+$ x in RR, y subset NN $          // x ∈ ℝ, y ⊂ ℕ
+$ lim_(x -> oo) 1/x = 0 $         // limite vers ∞
+#+end_src
+
+Pas besoin de =\frac=, =\mathbb=, =\rightarrow= : =1/x= devient une fraction, =RR= devient
+ℝ, =->= devient une flèche, et les parenthèses s'agrandissent
+automatiquement avec leur contenu. Les variables d'une lettre passent
+en italique mathématique sans rien faire.
+
+/Récap interactif/ : Comment écrit-on ∞ en mode math ? Et la limite
+=lim_(x → ∞) 1/x= ? (Réponse : =oo= pour l'infini ; =lim_(x -> oo) 1/x=.)
+
+** Personnaliser : ~#set~ et ~#show~
+
+Deux mécanismes pour modifier le rendu d'un document. Tout fichier
+Typst sérieux passe par ces deux mots-clés — c'est /la/ façon de
+configurer la mise en page et le style.
+
+| Mot-clé | Rôle                                                              | Exemple                                            |
+|---------+-------------------------------------------------------------------+----------------------------------------------------|
+| ~#set~  | Régler les *paramètres par défaut* d'un type d'élément            | ~#set par(justify: true)~ — paragraphes justifiés  |
+| ~#show~ | *Remplacer ou décorer* un type d'élément à chaque occurrence      | ~#show link: it => text(fill: green, it)~          |
+
+Mémo : =set= règle des /valeurs/, =show= règle un /comportement/. La directive
+Touying =#show: metropolis-theme.with(...)= utilise =show= pour appliquer
+un thème global à tout le document.
+
+#+begin_src typst
+// set : police et taille pour tout le document
+#set text(font: "New Computer Modern", size: 11pt)
+
+// set : tous les paragraphes justifiés
+#set par(justify: true)
+
+// show : toutes les têtières en majuscules
+#show heading: it => upper(it)
+
+// show : tous les liens en bleu et soulignés
+#show link: it => underline(text(fill: green, it))
+#+end_src
+
+/Récap interactif/ : =set= ou =show= pour…
+- justifier tous les paragraphes ? (=set= — c'est un paramètre par
+  défaut de l'élément =par=)
+- transformer chaque titre en majuscules ? (=show= — c'est une
+  transformation, pas un paramètre)
+
+** Fonctionnement / Utilisation
+
+On écrit un fichier =.typ=. On lance la compilation en direct dans le
+terminal avec =typst watch main.typ=. Le PDF se mettra à jour à chaque
+sauvegarde.
+
+* Test et découverte de l'outil (30m)
+
+- [ ] Créer un dossier personnel pour ce cours
+  - [ ] Lancer la commande de compilation =watch= sur un fichier vierge
+  - [ ] Tester le mode Markup (titres, paragraphes)
+  - [ ] Tester le mode Code (ex: =#let auteur = "Votre Nom"=)
+  - [ ] Appliquer une règle globale (ex: =#set par(justify: true)=)
+
+* Exercices pratiques
+
+Utilisez la documentation officielle pour réaliser ces tâches.
+
+** Exercice 1 : Mise en page de base
+- [ ] Insérer une liste numérotée
+- [ ] Insérer un tableau de 2 colonnes et 3 lignes (=#table()=)
+- [ ] Insérer une image locale avec une légende (=#figure()=)
+
+** Exercice 2 : Automatisation et fonctions
+- [ ] Créer une variable contenant un tableau de compétences (ex: =("Linux", "Docker", "Réseau")=)
+- [ ] Faire une boucle =#for= pour afficher ces compétences sous forme de liste
+- [ ] Créer une fonction personnalisée =alerte(texte)= qui affiche le texte dans une boîte rouge (=#rect()=)
+
+** Exercice 2.5 : Le pattern "template" (10m)
+
+Une fonction peut faire plus que retourner un encadré : elle peut
+/envelopper tout un document/ pour appliquer marges, police, en-tête et
+numérotation. C'est exactement ce que demande le Challenge Final, et
+c'est aussi le mécanisme derrière la directive Touying =#show:
+metropolis-theme.with(...)= que vous avez vue plus haut — un thème /est/
+un template.
+
+La syntaxe-clé : un paramètre (souvent appelé =body=) reçoit le contenu
+de l'appelant.
+
+#+begin_src typst
+// `titre:` et `auteur:` ont des valeurs par défaut → ils sont *nommés*,
+// donc on peut les passer comme `rapport.with(titre: ..., auteur: ...)`.
+// Sans valeur par défaut ils seraient positionnels et `.with` les
+// refuserait par nom.
+#let rapport(titre: "Sans titre", auteur: "Anonyme", body) = {
+  set page(margin: 2cm, header: [_#titre — #auteur_])
+  set text(size: 10pt)
+  align(center, text(size: 24pt, weight: "bold", titre))
+  v(2em)
+  body  // ← tout ce qui suit `#show: rapport.with(...)` arrive ici
+}
+
+#show: rapport.with(titre: "Mon rapport", auteur: "Vous")
+
+= Introduction
+Lorem ipsum…
+#+end_src
+
+À vous :
+- [ ] Reproduisez ce squelette dans =rapport.typ= et compilez.
+- [ ] Ajoutez une numérotation des pages dans le pied de page
+  (cherchez =page(footer: ...)= dans la doc — indice :
+  =counter(page).display()=).
+- [ ] Supprimez la ligne =#show: rapport.with(...)= et compilez à
+  nouveau. Comparez : que fait /vraiment/ =#show:= ?
+
+/Récap interactif/ : =body= est un paramètre /spécial/ ou un paramètre
+ordinaire ? (Réponse : ordinaire — on aurait pu l'appeler =doc= ou
+=contenu=. Ce qui le rend "spécial", c'est la position : =#show:
+f.with(...)= passe le reste du document comme dernier argument
+positionnel.)
+
+** Exercice 3 : Architecture multi-fichiers
+C'est la structure indispensable pour ne pas perdre le contrôle sur un
+gros projet (comme un travail de diplôme).
+- [ ] Créer un fichier =chapitre1.typ= contenant du texte
+- [ ] Dans votre fichier principal, utilisez =#include "chapitre1.typ"=
+- [ ] Générer automatiquement une table des matières au début du
+  document principal avec =#outline()=
+
+/Récap interactif/ : Vous voulez utiliser votre fonction =alerte()=
+(Exercice 2) depuis votre =main.typ= — vous écrivez =#include "ex2.typ"=
+ou =#import "ex2.typ": alerte= ? (Réponse : =#import= ; =#include= n'expose
+pas les fonctions, il insère le contenu /rendu/ du fichier.)
+
+* Excursion : Typst Universe (10m)
+
+Avant de passer à Touying, allez fouiner sur [[https://typst.app/universe/][Typst Universe]] — le
+registre central des packages. C'est l'équivalent de =npm=, =crates.io= ou
+=PyPI=, mais pour le typesetting.
+
+L'idée : trouver un package qui résout un problème /que vous avez déjà
+eu/ et l'essayer.
+
+- [ ] Ouvrez la page Universe dans votre navigateur
+- [ ] Cherchez un package qui vous parle (CV, diagrammes, encadrés,
+  glossaire…)
+- [ ] Lisez son =README= sur la page du package
+- [ ] Importez-le dans un fichier de test :
+  #+begin_src typst
+  #import "@preview/<nom-du-package>:<version>": *
+  #+end_src
+- [ ] Reproduisez l'exemple le plus simple de la doc
+
+Quelques pistes pour démarrer :
+- =cetz= — diagrammes et schémas en code (architectures réseau, graphes…)
+- =fletcher= — graphes orientés et diagrammes commutatifs
+- =modern-cv= — CV
+- =showybox= — encadrés stylisés (notes, warnings, théorèmes)
+- =glossarium= — glossaires et index
+
+/Récap interactif/ : à quel moment Typst télécharge-t-il le package que
+vous venez d'importer ? (réponse dans la section suivante)
+
+* Créer des présentations avec Touying
+
+Typst n'est pas limité aux documents A4. Le package =touying= permet de
+générer des diaporamas (slides) directement sous forme de code. C'est
+particulièrement utile pour faire des présentations techniques
+incluant des blocs de code complexes.
+
+** Installation et fonctionnement
+
+Dans Typst, il n'y a pas d'installation manuelle via le terminal. Le
+compilateur télécharge et met en cache automatiquement les dépendances
+déclarées dans votre code. Il suffit d'importer le paquet au début de
+votre fichier :
+
+#+begin_src typst
+#import "@preview/touying:0.7.1": *
+#import themes.metropolis: *
+#show: metropolis-theme.with(aspect-ratio: "16-9")
+#+end_src
+
+Touying 0.7.x demande Typst ≥ 0.13. Le shell Nix livre Typst 0.14.
+
+** Intégration avec ox-typst (Emacs / Org-mode)
+
+Est-ce que Touying fonctionne avec le moteur =ox-typst= ? Oui, à
+condition de ne pas mélanger sa logique (16:9, =#pause=, slides) avec
+celle d'un rapport classique (A4, chapitres continus).
+
+*Bonne pratique :* Créez un fichier séparé (ex: =presentation.org=). Au
+lieu d'utiliser des en-têtes Org, on injecte un bloc =#+BEGIN_EXPORT
+typst= directement dans le préambule du fichier — c'est ce bloc qui
+donne à =ox-typst= le préambule Touying à recopier dans le =.typ= généré :
+
+#+begin_src org
+#+BEGIN_EXPORT typst
+#import "@preview/touying:0.7.1": *
+#import themes.metropolis: *
+#show: metropolis-theme.with(
+  aspect-ratio: "16-9",
+  config-info(title: [Mon titre], author: [Moi]),
+)
+#+END_EXPORT
+#+end_src
+
+*Mapping Org → Typst → Touying* (à connaître par cœur) :
+
+| Org        | Typst généré  | Effet dans Touying |
+|------------+---------------+--------------------|
+| ~*~ (H1)   | ~=~           | Section            |
+| ~**~ (H2)  | ~==~          | Slide              |
+| ~- item~   | liste à puces | Liste à puces      |
+| ~#+TYPST:~ | ligne Typst   | Injection brute    |
+
+Piège classique : un ~*~ tout seul ne crée pas une slide — c'est une
+section. Vos slides doivent être des ~**~. Voir =demo-ppt.org= pour un
+exemple complet qui compile.
+
+** Lancer l'export depuis Emacs
+
+Une fois le fichier =.org= prêt, =ox-typst= expose trois raccourcis sous
+le préfixe d'export Org (=C-c C-e=) :
+
+| Raccourci    | Effet                                |
+|--------------+--------------------------------------|
+| =C-c C-e y t= | Exporter en =.typ= seulement        |
+| =C-c C-e y p= | Exporter en PDF                     |
+| =C-c C-e y o= | Exporter en PDF et l'ouvrir         |
+
+Avec le =clean-emacs= du dépôt, =C-c C-e y o= ouvre le PDF dans
+=pdf-view-mode= en split horizontal, avec =auto-revert= activé : chaque
+ré-export met à jour le buffer PDF automatiquement, sans toucher à la
+fenêtre. C'est ça, le vrai cycle "as-a-code" — édit → =C-c C-e y o= → on
+voit le résultat dans la moitié droite de l'écran.
+
+** Exercice 4 : Votre premier diaporama
+- [ ] Créez un nouveau fichier =slides.typ= (ou =slides.org= si vous utilisez Emacs).
+- [ ] Initialisez le package =touying= avec le thème de base.
+- [ ] Créez une slide de titre.
+- [ ] Créez une deuxième slide contenant trois points importants.
+- [ ] Utilisez la commande Typst =#pause= entre vos éléments pour qu'ils apparaissent un par un au clic.
+
+* Demo live de cas d'usages avancés
+
+Je vous montre comment Typst règle des problèmes classiques en
+informatique :
+
+- *Les schémas techniques* : Utilisation du package =CeTZ= pour dessiner
+  des graphes ou des architectures réseau directement en code. Ça ne
+  pixelise jamais et ça se modifie en changeant une ligne.
+- *La bibliographie* : Gestion des sources via un fichier =.bib=. Typst
+  formate automatiquement les citations dans le texte et génère la
+  page de références finale.
+- *Typst comme moteur (Backend)* : La preuve par l'exemple. Ce document
+  même que vous lisez est écrit en Org-mode. Je vais exécuter =ox-typst=
+  devant vous, et vous verrez Emacs générer le code Typst en
+  arrière-plan et le PDF final de ce cours de manière instantanée.
+
+** Le saviez-vous ? Typst ne s'arrête pas au PDF
+
+Quelques angles morts moins connus de ce que =typst= sait faire :
+
+- *Export HTML* (expérimental) — =typst compile --format html doc.typ=
+  produit du HTML statique. Pas encore 100% supporté ; toutes les
+  primitives de mise en page n'ont pas d'équivalent web.
+- *Typst dans PowerPoint* via le projet communautaire =pptypst= :
+  - Vidéo (<1 min) : [[https://www.youtube.com/shorts/O-FMtAGROdA][Typst Universe in PowerPoint]]
+- *Aperçu web* — [[https://typst.app][typst.app]] propose un éditeur en ligne avec
+  compilation instantanée, utile pour partager rapidement un snippet
+  sans rien installer.
+- *LSP éditeur-agnostique* — =tinymist= se branche dans VS Code,
+  Emacs (eglot), Neovim, Helix… avec autocomplétion et erreurs en
+  temps réel.
+
+* Challenge Final : Le squelette de rapport
+
+Assemblez vos connaissances pour créer une structure de rapport
+technique réutilisable.
+
+** Contraintes techniques :
+- [ ] Le projet doit contenir au moins 3 fichiers : =main.typ=,
+  =style.typ= (pour le design), et =contenu.typ=.
+- [ ] Le fichier =style.typ= doit contenir une fonction de template qui
+  configure les marges, la police et l'en-tête (header) avec
+  numérotation des pages.
+- [ ] Le fichier =main.typ= importe le style, définit des variables
+  (Titre du projet, Date) et inclut le contenu.
+- [ ] Le document final doit contenir une table des matières
+  fonctionnelle et du code source formaté (avec la coloration
+  syntaxique Typst, =```=).
+
+Je circulerai pour vous aider. Montrez-moi l'arborescence de vos
+fichiers et le PDF généré pour validation.
+
+* Des questions ?
+
+La documentation et les messages d'erreur du compilateur dans votre
+terminal sont très clairs (pas vraiment mais c'est ce qui est fun :)).
+
+- [[https://typst.app/docs/][Documentation officielle Typst]]
+- [[https://typst.app/universe/][Typst Universe (Packages externes)]]

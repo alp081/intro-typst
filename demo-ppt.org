@@ -1,0 +1,166 @@
+#+TITLE: Diaporamas As-A-Code : Touying et ox-typst
+#+AUTHOR: alp081
+#+DATE: <2026-04-23>
+#+LANGUAGE: fr
+#+TYPST_HEADER: #set text(lang: "fr")
+#+DESCRIPTION: Création de présentations interactives via Typst et intégration Emacs
+#+KEYWORDS: tutorial, cours, typst, touying, org-mode, emacs, présentation
+#+OPTIONS: toc:nil num:nil
+
+#+BEGIN_EXPORT typst
+#import "@preview/touying:0.7.1": *
+#import themes.metropolis: *
+
+#show: metropolis-theme.with(
+  aspect-ratio: "16-9",
+  config-info(
+    title: [Diaporamas As-A-Code],
+    subtitle: [Touying et ox-typst],
+    author: [alp],
+    date: datetime.today(),
+  ),
+)
+
+#title-slide[
+  #text(size: 2em, weight: "bold")[Diaporamas As-A-Code]
+
+  #v(0.5em)
+  #text(size: 1.2em)[Touying et ox-typst]
+
+  #v(2em)
+  alp · #datetime.today().display()
+]
+
+#+END_EXPORT
+
+* Changement de paradigme
+
+** Nouveau regard sur les slides
+
+Oubliez la souris, les alignements au pixel et les polices qui sautent d'un poste à l'autre.
+
+Ici, le diaporama devient du *code source*.
+
+** But du module
+
+- Comprendre le gestionnaire de paquets Typst (Universe).
+- Initialiser une présentation avec =touying=.
+- Interfacer Emacs (=org-mode=) avec Typst via =ox-typst=.
+- Automatiser la création de slides à partir de notes de réunion.
+
+* Touying
+
+** C'est quoi ?
+
+=Touying= est le package de référence de l'écosystème Typst pour les présentations.
+
+#+TYPST: #pause
+
+Il remplace avantageusement LaTeX Beamer :
+
+#+TYPST: #pause
+
+- syntaxe beaucoup plus légère
+#+TYPST: #pause
+- compilation quasi instantanée
+#+TYPST: #pause
+- animations natives (~#pause~, ~#only~, ~#uncover~)
+
+** Installation ? Aucune.
+
+Contrairement à =pip= ou =npm=, pas de commande à taper.
+
+Le compilateur Typst télécharge et met en cache automatiquement :
+
+#+BEGIN_SRC typst
+#import "@preview/touying:0.7.1": *
+#import themes.simple: *
+#+END_SRC
+
+Cette ligne *importe et "installe"* Touying en une fois.
+
+* Intégration Emacs
+
+** Pourquoi ne pas écrire du Typst ?
+
+Parce qu'on est dans Emacs. On écrit de l'*Org-mode*, =ox-typst= s'occupe du reste.
+
+Pipeline :
+
+#+BEGIN_SRC text
+fichier.org → ox-typst → fichier.typ → typst compile → fichier.pdf
+#+END_SRC
+
+** Mapping Org → Typst → Touying
+
+| Org        | Typst généré  | Effet dans Touying |
+|------------+---------------+--------------------|
+| ~*~ (H1)   | ~=~           | Section            |
+| ~**~ (H2)  | ~==~          | Slide              |
+| ~- item~   | liste à puces | Liste à puces      |
+| ~#+TYPST:~ | ligne Typst   | Injection brute    |
+
+*Piège classique* : un ~*~ tout seul ne crée pas de slide — il crée une section.
+Vos slides doivent être des ~**~.
+
+* Atelier : Pitch Deck Technique (30m)
+
+** Objectif
+
+Créer une présentation de *4 slides* décrivant une techno de votre choix (Docker, Nix, Typst...).
+
+Tout le travail se fait dans un seul fichier =.org=.
+
+** Étape 1 — Le squelette
+
+- [ ] Créer =pitch.org=
+- [ ] Ajouter =#+TITLE:=, =#+AUTHOR:=, =#+DATE: <YYYY-MM-DD>=
+- [ ] Ajouter un bloc =#+BEGIN_EXPORT typst ... #+END_EXPORT= avec l'import de Touying et =simple-theme=
+
+** Étape 2 — Le contenu
+
+- [ ] Slide d'intro (~**~) avec un court paragraphe
+- [ ] Slide listant 3 avantages (liste ~-~)
+- [ ] Slide avec un bloc ~#+BEGIN_SRC~
+
+** Étape 3 — Animations incrémentales
+
+L'essence d'une présentation : ne pas tout révéler d'un coup.
+
+Utilisez la directive ~#+TYPST: #pause~ entre chaque puce pour qu'elles apparaissent au clic.
+
+** Étape 4 — Compilation
+
+- [ ] =C-c C-e y p= (ou =y o= pour ouvrir après export)
+- [ ] Vérifier : format paysage 16:9 ?
+- [ ] Vérifier : les ~#pause~ génèrent bien plusieurs pages PDF ?
+
+* Dépannage
+
+** Ça ne ressemble pas à un diaporama ?
+
+Vérifier dans l'ordre :
+
+- [ ] Le bloc =#+BEGIN_EXPORT typst= est bien *avant* le premier titre
+- [ ] Vous utilisez ~**~ (pas ~*~) pour les slides
+- [ ] =typst --version= ≥ 0.13 (Touying 0.7.x demande Typst récent)
+- [ ] L'override =org-typst-headline= est bien chargé dans votre config Emacs
+- [ ] Vous exportez avec le backend =typst= (=C-c C-e y=), pas =latex=
+
+** Logs utiles
+
+En cas de plantage :
+
+- Le tampon =*Org Typst Export*= montre le =.typ= généré
+- La ligne de compilation =typst= s'affiche dans =*Messages*=
+- =M-x toggle-debug-on-error= pour tracer les plantages côté Emacs
+- Compiler manuellement le =.typ= permet d'isoler Typst vs ox-typst
+
+* Ressources
+
+** Liens
+
+- [[https://github.com/touying-typ/touying][Touying — dépôt officiel]]
+- [[https://touying-typ.github.io/][touying-typ.github.io]] — documentation
+- [[https://github.com/jmpunkt/ox-typst][jmpunkt/ox-typst]] — exporteur Org → Typst
+- [[https://typst.app/universe][Typst Universe]] — registre de paquets
